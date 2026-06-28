@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ギター作曲アプリ UI強化版</title>
+
+<style>
+  body {
+    font-family: "Noto Sans JP", sans-serif;
+    background: #f0f2f5;
+    margin: 0;
+    padding: 20px;
+  }
+
+  .card {
+    background: #ffffff;
+    padding: 20px;
+    margin-bottom: 20px;
+    border-radius: 12px;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.12);
+  }
+
+  .diatonic-card {
+    background: #fafafa;
+    padding: 12px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: 0.2s;
+    border: 1px solid #ddd;
+  }
+
+  .diatonic-card:hover {
+    background: #e9f2ff;
+    border-color: #4a90e2;
+  }
+
+  .diatonic-title {
+    font-size: 18px;
+    font-weight: bold;
+    color: #333;
+  }
+
+  .diatonic-function {
+    font-size: 14px;
+    color: #666;
+  }
+
+  .form-box {
+    background: #fafafa;
+    padding: 12px;
+    border-radius: 10px;
+    margin-bottom: 8px;
+    border: 1px solid #ddd;
+  }
+
+  .toggle-btn {
+    background: #4a90e2;
+    color: white;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    margin-bottom: 10px;
+  }
+
+  .toggle-btn:hover {
+    background: #357ac8;
+  }
+</style>
+</head>
+
+<body>
+
+<!-- キー選択 -->
+<div class="card">
+  <h2>キー選択</h2>
+
+  <label>Key:
+    <select id="keySelect">
+      <option>C</option><option>D</option><option>E</option>
+      <option>F</option><option>G</option><option>A</option><option>B</option>
+    </select>
+  </label>
+
+  <br><br>
+
+  <label>Chord Type:
+    <select id="chordTypeSelect">
+      <option value="triad">Triad（3和音）</option>
+      <option value="seventh">Seventh（4和音）</option>
+    </select>
+  </label>
+</div>
+
+<!-- ダイアトニックコード -->
+<div class="card">
+  <h2>ダイアトニックコード</h2>
+  <div id="diatonicList"></div>
+</div>
+
+<!-- コードフォーム -->
+<div class="card">
+  <h2>コードフォーム</h2>
+  <p id="selectedChord">コードを選択してください</p>
+  <div id="fingeringList"></div>
+</div>
+
+<!-- スケール -->
+<div class="card">
+  <h2>スケール</h2>
+  <button class="toggle-btn" onclick="toggleScale()">表示/非表示</button>
+  <p id="scaleDisplay"></p>
+</div>
+
+<!-- コードトーン -->
+<div class="card">
+  <h2>コードトーン</h2>
+  <button class="toggle-btn" onclick="toggleChordTones()">表示/非表示</button>
+  <p id="chordTones"></p>
+</div>
+
+<!-- コード進行 -->
+<div class="card">
+  <h2>コード進行提案</h2>
+
+  <label>Style:
+    <select id="styleSelect">
+      <option value="pop">Pop</option>
+      <option value="rock">Rock</option>
+      <option value="ballad">Ballad</option>
+    </select>
+  </label>
+
+  <p id="romanProg"></p>
+  <p id="actualProg"></p>
+</div>
+
+<script>
+  /* 3和音ダイアトニック */
+  const triads = {
+    "C": ["C","Dm","Em","F","G","Am","Bdim"],
+    "D": ["D","Em","F#m","G","A","Bm","C#dim"],
+    "E": ["E","F#m","G#m","A","B","C#m","D#dim"],
+    "F": ["F","Gm","Am","Bb","C","Dm","Edim"],
+    "G": ["G","Am","Bm","C","D","Em","F#dim"],
+    "A": ["A","Bm","C#m","D","E","F#m","G#dim"],
+    "B": ["B","C#m","D#m","E","F#","G#m","A#dim"]
+  };
+
+  /* 4和音ダイアトニック */
+  const seventh = {
+    "C": ["Cmaj7","Dm7","Em7","Fmaj7","G7","Am7","Bm7♭5"],
+    "D": ["Dmaj7","Em7","F#m7","Gmaj7","A7","Bm7","C#m7♭5"],
+    "E": ["Emaj7","F#m7","G#m7","Amaj7","B7","C#m7","D#m7♭5"],
+    "F": ["Fmaj7","Gm7","Am7","Bbmaj7","C7","Dm7","Em7♭5"],
+    "G": ["Gmaj7","Am7","Bm7","Cmaj7","D7","Em7","F#m7♭5"],
+    "A": ["Amaj7","Bm7","C#m7","Dmaj7","E7","F#m7","G#m7♭5"],
+    "B": ["Bmaj7","C#m7","D#m7","Emaj7","F#7","G#m7","A#m7♭5"]
+  };
+
+  /* 機能（T / SD / D） */
+  const functions = ["T","SD","T","SD","D","T","D"];
+
+  /* スケール */
+  const scales = {
+    "C": ["C","D","E","F","G","A","B"],
+    "D": ["D","E","F#","G","A","B","C#"],
+    "E": ["E","F#","G#","A","B","C#","D#"],
+    "F": ["F","G","A","Bb","C","D","E"],
+    "G": ["G","A","B","C","D","E","F#"],
+    "A": ["A","B","C#","D","E","F#","G#"],
+    "B": ["B","C#","D#","E","F#","G#","A#"]
+  };
+
+  /* コードトーン（3和音） */
+  const chordTonesTriad = {
+    "C": ["C","E","G"],
+    "Dm": ["D","F","A"],
+    "Em": ["E","G","B"],
+    "F": ["F","A","C"],
+    "G": ["G","B","D"],
+    "Am": ["A","C","E"],
+    "Bdim": ["B","D","F"]
+  };
+
+  /* コードトーン（4和音） */
+  const chordTones7 = {
+    "Cmaj7": ["C","E","G","B"],
+    "Dm7": ["D","F","A","C"],
+    "Em7": ["E","G","B","D"],
+    "Fmaj7": ["F","A","C","E"],
+    "G7": ["G","B","D","F"],
+    "Am7": ["A","C","E","G"],
+    "Bm7♭5": ["B","D","F","A"]
+  };
+
+  /* 複数フォーム（3和音） */
+  const chordShapesTriad = {
+    "C": ["x32010", "8 10 10 9 8 8"],
+    "Dm": ["xx0231", "10 12 12 10 10 10"],
+    "Em": ["022000", "x79987"],
+    "F": ["133211", "x8 10 10 10 8"],
+    "G": ["320003", "355433"],
+    "Am": ["x02210", "577555", "x0 14 13 12 12"],
+    "Bdim": ["x20101", "7 8 9 7 9 7"]
+  };
+
+  /* 複数フォーム（4和音） */
+  const chordShapes7 = {
+    "Cmaj7": ["x32000", "8 10 9 9 8 8"],
+    "Dm7": ["xx0211", "10 12 10 10 10 10"],
+    "Em7": ["022030", "x79787"],
+    "Fmaj7": ["133210", "x8 10 9 10 8"],
+    "G7": ["320001", "353463"],
+    "Am7": ["x02010", "575555"],
+    "Bm7♭5": ["x2323x", "7 8 7 7 7 7"]
+  };
+
+  /* コード進行 */
+  const progressions = {
+    "pop": [
+      ["I", "V", "vi", "IV"],
+      ["I", "vi", "IV", "V"]
+    ],
+    "rock": [
+      ["I", "bVII", "IV"],
+      ["I", "IV", "V"]
+    ],
+    "ballad": [
+      ["vi", "IV", "I", "V"],
+      ["ii", "V", "I", "vi"]
+    ]
+  };
+
+  const romanMap = {
+    "I": 0, "ii": 1, "iii": 2,
+    "IV": 3, "V": 4, "vi": 5, "vii°": 6
+  };
+
+  /* ダイアトニック表示 */
+  function updateDiatonic() {
+    const key = document.getElementById("keySelect").value;
+    const type = document.getElementById("chordTypeSelect").value;
+    const list = document.getElementById("diatonicList");
+    list.innerHTML = "";
+
+    const chords = type === "triad" ? triads[key] : seventh[key];
+
+    chords.forEach((chord, i) => {
+      const card = document.createElement("div");
+      card.className = "diatonic-card";
+      card.onclick = () => selectChord(chord);
+
+      card.innerHTML = `
+        <div class="diatonic-title">${chord}</div>
+        <div class="diatonic-function">${functions[i]}</div>
+      `;
+
+      list.appendChild(card);
+    });
+  }
+
+  /* コード選択 */
+  function selectChord(chord) {
+    const type = document.getElementById("chordTypeSelect").value;
+
+    document.getElementById("selectedChord").textContent = chord;
+
+    const list = document.getElementById("fingeringList");
+    list.innerHTML = "";
+
+    const shapes = type === "triad" ? chordShapesTriad[chord] : chordShapes7[chord];
+    const tones = type === "triad" ? chordTonesTriad[chord] : chordTones7[chord];
+
+    (shapes || []).forEach((shape, i) => {
+      const box = document.createElement("div");
+      box.className = "form-box";
+      box.textContent = `フォーム${i+1}: ${shape}`;
+      list.appendChild(box);
+    });
+
+    document.getElementById("chordTones").textContent =
+      (tones || []).join(" ") || "データなし";
+  }
+
+  /* スケール更新 */
+  function updateScale() {
+    const key = document.getElementById("keySelect").value;
+    document.getElementById("scaleDisplay").textContent =
+      scales[key].join(" ");
+  }
+
+  /* コード進行更新 */
+  function updateProgression() {
+    const key = document.getElementById("keySelect").value;
+    const style = document.getElementById("styleSelect").value;
+
+    const prog = progressions[style][0];
+    document.getElementById("romanProg").textContent =
+      "Suggested: " + prog.join(" → ");
+
+    const actual = prog.map(r => triads[key][romanMap[r]] || "-");
+    document.getElementById("actualProg").textContent =
+      "Actual: " + actual.join(" → ");
+  }
+
+  /* 表示/非表示トグル */
+  function toggleScale() {
+    const el = document.getElementById("scaleDisplay");
+    el.style.display = el.style.display === "none" ? "block" : "none";
+  }
+
+  function toggleChordTones() {
+    const el = document.getElementById("chordTones");
+    el.style.display = el.style.display === "none" ? "block" : "none";
+  }
+
+  /* イベント */
+  document.getElementById("keySelect").onchange = () => {
+    updateDiatonic();
+    updateScale();
+    updateProgression();
+  };
+
+  document.getElementById("chordTypeSelect").onchange = updateDiatonic;
+
+  document.getElementById("styleSelect").onchange = updateProgression;
+
+  /* 初期表示 */
+  updateDiatonic();
+  updateScale();
+  updateProgression();
+</script>
+
+</body>
+</html>
